@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Where Am I – Audio Location Guide</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --border: #2a2a2a;
+      --accent: #f5e642;
+      --accent2: #42e6f5;
+      --danger: #f54242;
+      --text: #f0f0f0;
+      --muted: #888;
+      --radius: 4px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    /* Skip nav for screen readers */
+    .skip-link {
+      position: absolute;
+      top: -999px;
+      left: 0;
+      background: var(--accent);
+      color: #000;
+      padding: 0.5rem 1rem;
+      font-weight: 700;
+      z-index: 999;
+    }
+    .skip-link:focus { top: 0; }
+
+    header {
+      width: 100%;
+      max-width: 680px;
+      padding: 2rem 0 1.5rem;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 2.5rem;
+      text-align: center;
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .tagline {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    main {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* Status card */
+    .status-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem 2rem;
+    }
+
+    .status-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .status-text {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.1rem, 3vw, 1.5rem);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .status-text.loading { color: var(--accent); }
+    .status-text.success { color: #7fff7f; }
+    .status-text.error   { color: var(--danger); }
+
+    /* Address display */
+    .address-block {
+      background: var(--surface);
+      border: 2px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 2rem;
+      display: none;
+    }
+    .address-block.visible { display: block; }
+
+    .address-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1rem;
+    }
+
+    .address-line {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1rem, 2.5vw, 1.25rem);
+      font-weight: 700;
+      color: var(--text);
+      padding: 0.3rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .address-line:last-child { border-bottom: none; }
+    .address-line span { color: var(--muted); font-size: 0.75rem; font-weight: 400; display: block; }
+
+    .coords {
+      margin-top: 1rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    /* Speak button */
+    #speakBtn {
+      width: 100%;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: var(--radius);
+      padding: 1.5rem 2rem;
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.3rem, 4vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      min-height: 90px;
+    }
+    #speakBtn:hover { background: #ffe000; }
+    #speakBtn:active { transform: scale(0.98); }
+    #speakBtn:focus-visible {
+      outline: 4px solid var(--accent2);
+      outline-offset: 4px;
+    }
+    #speakBtn:disabled {
+      background: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .btn-icon { font-size: 1.6rem; }
+
+    /* Repeat / auto-read toggle */
+    .controls {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 1rem 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: center;
+    }
+    .ctrl-btn:hover { border-color: var(--accent); background: #1f1f1f; }
+    .ctrl-btn:focus-visible { outline: 3px solid var(--accent2); outline-offset: 3px; }
+    .ctrl-btn.active { border-color: var(--accent2); color: var(--accent2); background: #0d1f22; }
+
+    /* ARIA live region */
+    #liveRegion {
+      position: absolute;
+      width: 1px; height: 1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+    }
+
+    /* Pulse ring animation when speaking */
+    .pulse-ring {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--accent2);
+      animation: pulse 1s infinite;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(66,230,245,0.6); opacity: 1; }
+      70%  { box-shadow: 0 0 0 12px rgba(66,230,245,0); }
+      100% { box-shadow: 0 0 0 0 rgba(66,230,245,0); opacity: 1; }
+    }
+
+    .speaking-indicator { display: none; align-items: center; color: var(--accent2); font-size: 0.8rem; }
+    .speaking-indicator.visible { display: flex; }
+
+    /* Keyboard hint */
+    .hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+    }
+    kbd {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 0.1rem 0.4rem;
+      font-family: inherit;
+      color: var(--text);
+    }
+
+    footer {
+      margin-top: auto;
+      padding-top: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+
+    @media (max-width: 480px) {
+      body { padding: 1rem 1rem 3rem; }
+      .controls { flex-direction: column; }
+      #speakBtn { min-height: 80px; }
+    }
+  </style>
+</head>
+<body>
+
+  <a href="#main" class="skip-link">Skip to main content</a>
+  <div id="liveRegion" role="status" aria-live="assertive" aria-atomic="true"></div>
+
+  <header role="banner">
+    <div class="logo" aria-label="Where Am I">WHERE AM I</div>
+    <p class="tagline">Audio Location Guide for Everyone</p>
+  </header>
+
+  <main id="main" role="main">
+
+    <!-- Status -->
+    <div class="status-card" role="region" aria-labelledby="statusLabel">
+      <div class="status-label" id="statusLabel">System Status</div>
+      <div class="status-text loading" id="statusText" aria-live="polite">
+        Initializing location services…
+      </div>
+    </div>
+
+    <!-- Address block -->
+    <div class="address-block" id="addressBlock" role="region" aria-labelledby="addressLabel">
+      <div class="address-label" id="addressLabel">📍 Your Current Location</div>
+      <div id="addressLines"></div>
+      <div class="coords" id="coordsText" aria-label="GPS Coordinates"></div>
+    </div>
+
+    <!-- Speaking indicator -->
+    <div class="speaking-indicator" id="speakingIndicator" aria-hidden="true">
+      <span class="pulse-ring"></span> Speaking now…
+    </div>
+
+    <!-- Main action button -->
+    <button id="speakBtn" aria-label="Speak my location aloud" disabled>
+      <span class="btn-icon" aria-hidden="true">🔊</span>
+      <span>SPEAK MY LOCATION</span>
+    </button>
+
+    <!-- Controls -->
+    <div class="controls" role="group" aria-label="Additional options">
+      <button class="ctrl-btn" id="refreshBtn" aria-label="Refresh and re-detect location">
+        ↻ Refresh Location
+      </button>
+      <button class="ctrl-btn" id="autoBtn" aria-label="Toggle automatic repeat every 30 seconds" aria-pressed="false">
+        ⏱ Auto-Repeat: OFF
+      </button>
+      <button class="ctrl-btn" id="slowBtn" aria-label="Toggle slow speech mode" aria-pressed="false">
+        🐢 Slow Speech: OFF
+      </button>
+    </div>
+
+    <p class="hint">
+      Press <kbd>Space</kbd> or <kbd>Enter</kbd> anywhere to speak · <kbd>R</kbd> to refresh
+    </p>
+
+  </main>
+
+  <footer>
+    <p>Uses your device GPS & OpenStreetMap · No data stored · Works offline once loaded</p>
+  </footer>
+
+  <script>
+    // ─── State ────────────────────────────────────────────────────────────────
+    let locationData = null;
+    let autoInterval = null;
+    let slowMode = false;
+    let autoMode = false;
+    let isSpeaking = false;
+
+    // ─── Elements ────────────────────────────────────────────────────────────
+    const statusText      = document.getElementById('statusText');
+    const addressBlock    = document.getElementById('addressBlock');
+    const addressLines    = document.getElementById('addressLines');
+    const coordsText      = document.getElementById('coordsText');
+    const speakBtn        = document.getElementById('speakBtn');
+    const refreshBtn      = document.getElementById('refreshBtn');
+    const autoBtn         = document.getElementById('autoBtn');
+    const slowBtn         = document.getElementById('slowBtn');
+    const liveRegion      = document.getElementById('liveRegion');
+    const speakingIndicator = document.getElementById('speakingIndicator');
+
+    // ─── Announce to screen readers ──────────────────────────────────────────
+    function announce(msg) {
+      liveRegion.textContent = '';
+      requestAnimationFrame(() => { liveRegion.textContent = msg; });
+    }
+
+    // ─── Speech ──────────────────────────────────────────────────────────────
+    function speak(text) {
+      if (!('speechSynthesis' in window)) {
+        alert('Sorry, your browser does not support text-to-speech.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang  = 'en-US';
+      utter.rate  = slowMode ? 0.75 : 1.0;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+
+      utter.onstart = () => {
+        isSpeaking = true;
+        speakingIndicator.classList.add('visible');
+        speakBtn.setAttribute('aria-label', 'Currently speaking – press to stop');
+      };
+      utter.onend = utter.onerror = () => {
+        isSpeaking = false;
+        speakingIndicator.classList.remove('visible');
+        speakBtn.setAttribute('aria-label', 'Speak my location aloud');
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function buildSpeechString(data) {
+      const { road, suburb, city, state, country, lat, lon } = data;
+      let parts = [];
+      if (road)    parts.push(`You are on ${road}`);
+      if (suburb)  parts.push(`in ${suburb}`);
+      if (city)    parts.push(`${city}`);
+      if (state)   parts.push(`${state}`);
+      if (country) parts.push(`${country}`);
+      let main = parts.length ? parts.join(', ') : 'Location details unavailable';
+      let coords = `Your GPS coordinates are: latitude ${parseFloat(lat).toFixed(4)}, longitude ${parseFloat(lon).toFixed(4)}.`;
+      return `${main}. ${coords}`;
+    }
+
+    // ─── Display address ─────────────────────────────────────────────────────
+    function displayAddress(data) {
+      const rows = [
+        { label: 'Street / Road', value: data.road || data.pedestrian || data.path || '—' },
+        { label: 'Area / Barangay', value: data.suburb || data.village || data.neighbourhood || '—' },
+        { label: 'City / Municipality', value: data.city || data.town || data.municipality || '—' },
+        { label: 'Province / State', value: data.state || data.province || '—' },
+        { label: 'Country', value: data.country || '—' },
+      ];
+
+      addressLines.innerHTML = rows.map(r => `
+        <div class="address-line">
+          <span>${r.label}</span>
+          ${r.value}
+        </div>
+      `).join('');
+
+      coordsText.textContent = `GPS: ${parseFloat(data.lat).toFixed(6)}°N, ${parseFloat(data.lon).toFixed(6)}°E`;
+      coordsText.setAttribute('aria-label', `GPS Coordinates: latitude ${parseFloat(data.lat).toFixed(6)}, longitude ${parseFloat(data.lon).toFixed(6)}`);
+      addressBlock.classList.add('visible');
+    }
+
+    // ─── Reverse geocode ─────────────────────────────────────────────────────
+    async function reverseGeocode(lat, lon) {
+      const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&addressdetails=1`;
+      const res = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': 'WhereAmI-AccessibilityApp/1.0' } });
+      if (!res.ok) throw new Error('Geocoding service unavailable.');
+      const json = await res.json();
+      return { ...json.address, lat, lon };
+    }
+
+    // ─── Get location ────────────────────────────────────────────────────────
+    function setStatus(msg, type='loading') {
+      statusText.textContent = msg;
+      statusText.className = `status-text ${type}`;
+    }
+
+    async function getLocation() {
+      setStatus('Detecting your location…', 'loading');
+      speakBtn.disabled = true;
+      addressBlock.classList.remove('visible');
+
+      if (!navigator.geolocation) {
+        setStatus('Geolocation is not supported by your browser.', 'error');
+        announce('Error: Geolocation not supported.');
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+          setStatus(`GPS acquired (±${Math.round(accuracy)}m). Fetching address…`, 'loading');
+          try {
+            locationData = await reverseGeocode(lat, lon);
+            displayAddress(locationData);
+            const speechStr = buildSpeechString(locationData);
+            setStatus('Location found. Ready to speak.', 'success');
+            speakBtn.disabled = false;
+            announce('Location found. Press the Speak button to hear your location.');
+            // Auto-speak on first load
+            setTimeout(() => speak(speechStr), 600);
+          } catch (e) {
+            setStatus('Could not fetch address. Showing coordinates only.', 'error');
+            locationData = { lat, lon, road: null, suburb: null, city: null, state: null, country: null };
+            displayAddress(locationData);
+            speakBtn.disabled = false;
+            setTimeout(() => speak(buildSpeechString(locationData)), 600);
+          }
+        },
+        (err) => {
+          const msgs = {
+            1: 'Location access denied. Please allow location permission in your browser.',
+            2: 'Location unavailable. Please check your GPS or network connection.',
+            3: 'Location request timed out. Please try again.',
+          };
+          const msg = msgs[err.code] || 'Unknown location error.';
+          setStatus(msg, 'error');
+          announce(`Error: ${msg}`);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
+
+    // ─── Button actions ───────────────────────────────────────────────────────
+    speakBtn.addEventListener('click', () => {
+      if (isSpeaking) {
+        window.speechSynthesis.cancel();
+        return;
+      }
+      if (locationData) speak(buildSpeechString(locationData));
+    });
+
+    refreshBtn.addEventListener('click', () => {
+      announce('Refreshing location…');
+      getLocation();
+    });
+
+    autoBtn.addEventListener('click', () => {
+      autoMode = !autoMode;
+      autoBtn.textContent = `⏱ Auto-Repeat: ${autoMode ? 'ON' : 'OFF'}`;
+      autoBtn.classList.toggle('active', autoMode);
+      autoBtn.setAttribute('aria-pressed', autoMode);
+      if (autoMode) {
+        announce('Auto-repeat enabled. Location will be spoken every 30 seconds.');
+        autoInterval = setInterval(() => {
+          if (locationData) speak(buildSpeechString(locationData));
+        }, 30000);
+      } else {
+        announce('Auto-repeat disabled.');
+        clearInterval(autoInterval);
+      }
+    });
+
+    slowBtn.addEventListener('click', () => {
+      slowMode = !slowMode;
+      slowBtn.textContent = `🐢 Slow Speech: ${slowMode ? 'ON' : 'OFF'}`;
+      slowBtn.classList.toggle('active', slowMode);
+      slowBtn.setAttribute('aria-pressed', slowMode);
+      announce(`Slow speech ${slowMode ? 'enabled' : 'disabled'}.`);
+    });
+
+    // ─── Keyboard shortcuts ───────────────────────────────────────────────────
+    document.addEventListener('keydown', (e) => {
+      // Ignore if focus is on a button (let native click handle)
+      if (document.activeElement.tagName === 'BUTTON') return;
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        if (!speakBtn.disabled) speakBtn.click();
+      }
+      if (e.code === 'KeyR') {
+        e.preventDefault();
+        refreshBtn.click();
+      }
+    });
+
+    // ─── Init ─────────────────────────────────────────────────────────────────
+    getLocation();
+  </script>
+</body>
+</html>
